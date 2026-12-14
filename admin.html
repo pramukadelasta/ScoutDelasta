@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ScoutDelasta — Admin</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<style>
+:root{--navy:#102746;--blue:#2463eb;--pale:#edf4ff;--ink:#182235;--muted:#667085;--line:#dce5f2}
+*{box-sizing:border-box}body{margin:0;font:16px system-ui,Arial;background:#f4f7fb;color:var(--ink)}
+header{background:linear-gradient(135deg,#102746,#2463eb);color:white;padding:22px 16px}
+header h1{margin:0;font-size:24px}header p{margin:5px 0 0;opacity:.85}
+main,.login-wrap{max-width:950px;margin:18px auto;padding:0 12px}
+.login-wrap{max-width:440px;margin-top:32px}
+.card{background:white;border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 5px 18px #12284a0a}
+h2{font-size:18px;margin:0 0 12px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+.stat-box{background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:12px}
+.stat-box small{display:block;color:var(--muted);font-size:12px;font-weight:700}
+.stat-box strong{font-size:20px;color:var(--navy)}
+label{font-size:13px;font-weight:700;color:#4b5563;display:block;margin:8px 0 5px}
+input,textarea,select{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;background:white}
+textarea{min-height:70px;resize:vertical}.choices{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button{border:0;border-radius:10px;padding:11px 14px;font:700 14px system-ui;cursor:pointer}
+button:disabled{opacity:.6;cursor:not-allowed}
+.primary{background:var(--blue);color:white}.secondary{background:var(--pale);color:var(--navy)}.danger{background:#fff0f0;color:#b42318}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.item{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+.item strong{display:block}.item small{color:var(--muted)}.badge{display:inline-block;background:var(--pale);color:var(--navy);font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;margin-bottom:6px;margin-right:6px}
+.status{padding:10px;border-radius:10px;background:#edf4ff;color:#183b70;margin-bottom:12px;overflow-wrap:anywhere}
+.error-text{color:#b42318;font-size:13px;font-weight:700;margin-top:8px;min-height:18px}
+.dur-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.dur-chip{background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px}
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line)}
+th{background:#f8fafc;color:var(--navy);font-weight:700;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+.score-pill{display:inline-block;background:#edf4ff;color:#183b70;font-weight:700;padding:3px 9px;border-radius:999px}
+.pdf-header{display:none;margin-bottom:12px;border-bottom:2px solid #102746;padding-bottom:8px}
+.pdf-header h3{margin:0;color:#102746;font-size:20px}
+.pdf-header p{margin:4px 0 0;color:#4b5563;font-size:13px}
+.hidden{display:none}
+@media(max-width:600px){.grid,.choices,.stats-grid{grid-template-columns:1fr}}
+@media print{
+  body{background:white}
+  header,.no-print,#loginGate{display:none!important}
+  main{margin:0;padding:0;max-width:100%}
+  .card{border:0;box-shadow:none;padding:0}
+  .pdf-header{display:block!important}
+}
+</style></head>
+<body>
+<header><h1>ScoutDelasta Admin</h1><p>Kelola paket soal, durasi waktu & rekap nilai peserta</p></header>
+
+<section class="login-wrap" id="loginGate">
+  <div class="card">
+    <h2>Login Admin</h2>
+    <label>Password admin</label>
+    <input id="adminPassword" type="password" placeholder="Masukkan password admin" onkeydown="if(event.key==='Enter')loginAdmin()">
+    <div class="error-text" id="loginMsg"></div>
+    <div class="actions">
+      <button class="primary" type="button" id="loginBtn" onclick="loginAdmin()">Masuk admin</button>
+    </div>
+  </div>
+</section>
+
+<main class="hidden" id="adminDashboard">
+<div class="card no-print">
+  <div class="status" id="status">Menghubungkan ke database…</div>
+  <label>Filter kode paket soal (berlaku untuk soal & rekap nilai)</label>
+  <input id="filterCode" placeholder="Kosongkan untuk semua kode, atau ketik misal BHZ" oninput="renderAll()">
+  <div class="actions">
+    <button class="primary" type="button" onclick="loadAll()">Muat ulang data</button>
+    <button class="secondary" type="button" onclick="clearForm()">Soal baru</button>
+    <button class="danger" type="button" onclick="lockAdmin()">Kunci / keluar</button>
+  </div>
+</div>
+
+<section class="card" id="rekapCard">
+  <div id="pdfArea">
+    <div class="pdf-header" id="pdfHeader">
+      <h3>Rekap Nilai Ujian — ScoutDelasta</h3>
+      <p id="pdfMeta">Semua Paket Soal</p>
+    </div>
+    <h2 class="no-print">Rekap nilai peserta</h2>
+    <div class="stats-grid">
+      <div class="stat-box">
+        <small>Jumlah peserta</small>
+        <strong id="statCount">0</strong>
+      </div>
+      <div class="stat-box">
+        <small>Rata-rata nilai</small>
+        <strong id="statAvg">0</strong>
+      </div>
+      <div class="stat-box">
+        <small>Nilai tertinggi</small>
+        <strong id="statMax">0</strong>
+      </div>
+    </div>
+    <div class="table-wrap" id="resultsBox">Memuat rekap nilai…</div>
+  </div>
+  <div class="actions no-print">
+    <button class="primary" type="button" id="pdfBtn" onclick="exportResultsPDF()">Unduh rekap (PDF)</button>
+    <button class="secondary" type="button" onclick="exportResultsCSV()">Unduh rekap (CSV)</button>
+  </div>
+</section>
+
+<section class="card no-print">
+  <h2>Atur waktu pengerjaan per kode paket</h2>
+  <div class="grid">
+    <div>
+      <label>Kode paket soal</label>
+      <input id="durCode" placeholder="Contoh: BHZ atau SEJARAH1">
+    </div>
+    <div>
+      <label>Durasi waktu (menit)</label>
+      <input id="durMinutes" type="number" min="1" value="15">
+    </div>
+  </div>
+  <div class="actions">
+    <button class="primary" type="button" onclick="saveDuration()">Simpan durasi kode</button>
+  </div>
+  <div class="dur-list" id="durList">Memuat durasi…</div>
+</section>
+
+<section class="card no-print">
+  <h2 id="formTitle">Tambah / edit soal</h2>
+  <input id="qid" type="hidden">
+  <div class="grid">
+    <div>
+      <label>Kode paket soal</label>
+      <input id="code" placeholder="Contoh: BHZ atau SEJARAH1">
+    </div>
+    <div>
+      <label>Nilai soal</label>
+      <input id="points" type="number" min="1" value="10">
+    </div>
+  </div>
+  <label>Pertanyaan</label>
+  <textarea id="question" placeholder="Tulis pertanyaan di sini"></textarea>
+  <div class="choices">
+    <div><label>Opsi A</label><input id="a"></div>
+    <div><label>Opsi B</label><input id="b"></div>
+    <div><label>Opsi C</label><input id="c"></div>
+    <div><label>Opsi D</label><input id="d"></div>
+  </div>
+  <label>Jawaban benar</label>
+  <select id="answer">
+    <option value="A">A</option>
+    <option value="B">B</option>
+    <option value="C">C</option>
+    <option value="D">D</option>
+  </select>
+  <div class="actions">
+    <button class="primary" type="button" onclick="saveQuestion()">Simpan soal</button>
+    <button class="secondary" type="button" onclick="clearForm()">Batal</button>
+  </div>
+</section>
+
+<section class="card no-print">
+  <h2>Daftar soal</h2>
+  <div id="list">Memuat…</div>
+</section>
+</main>
+
+<script>
+const API = "https://script.google.com/macros/s/AKfycbwAMFJTYjrOcafQmNeJqq64cP18b0xlcxrxKr_Zo6CiIGYkRMUYpDacI1umHFEvBUfA/exec";
+let questions = [];
+let durations = [];
+let results = [];
+const $ = id => document.getElementById(id);
+function say(msg) { $("status").textContent = msg; }
+
+async function request(action, data, extraParams = "") {
+  if (data) {
+    const res = await fetch(API, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action, ...data })
+    });
+    return await res.json();
+  }
+  const res = await fetch(API + "?action=" + encodeURIComponent(action) + extraParams);
+  return await res.json();
+}
+
+async function loginAdmin() {
+  const pass = $("adminPassword").value;
+  const msgEl = $("loginMsg");
+  const btn = $("loginBtn");
+  if (!pass) {
+    msgEl.textContent = "Masukkan password admin dulu.";
+    return;
+  }
+  btn.disabled = true;
+  msgEl.textContent = "Memeriksa password…";
+  try {
+    const out = await request("loginAdmin", { password: pass });
+    if (!out.ok) {
+      msgEl.textContent = out.message || "Password admin salah.";
+      btn.disabled = false;
+      return;
+    }
+    $("adminPassword").value = "";
+    msgEl.textContent = "";
+    $("loginGate").classList.add("hidden");
+    $("adminDashboard").classList.remove("hidden");
+    await loadAll();
+  } catch (e) {
+    msgEl.textContent = "Gagal memeriksa password: " + e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function lockAdmin() {
+  questions = [];
+  durations = [];
+  results = [];
+  $("list").innerHTML = "Memuat…";
+  $("durList").innerHTML = "Memuat durasi…";
+  $("resultsBox").innerHTML = "Memuat rekap nilai…";
+  $("adminDashboard").classList.add("hidden");
+  $("loginGate").classList.remove("hidden");
+  $("adminPassword").value = "";
+  $("loginMsg").textContent = "";
+}
+
+function getDurForCode(code) {
+  const c = String(code || "").trim().toUpperCase();
+  const found = durations.find(d => d.code === c);
+  return found ? Number(found.durationMinutes) : 15;
+}
+
+async function loadAll() {
+  try {
+    say("Mengambil data soal, durasi, dan rekap nilai…");
+    const [qOut, dOut, rOut] = await Promise.all([
+      request("questions"),
+      request("getAllDurations"),
+      request("results")
+    ]);
+    if (!qOut.ok) throw new Error(qOut.message || "Gagal memuat soal");
+    questions = qOut.results || qOut.questions || [];
+    durations = (dOut && dOut.ok && Array.isArray(dOut.durations)) ? dOut.durations : [];
+    results = (rOut && rOut.ok && Array.isArray(rOut.results)) ? rOut.results : [];
+    renderDurations();
+    renderAll();
+    say("Terhubung. Total soal: " + questions.length + " | Total peserta: " + results.length);
+  } catch (e) {
+    say("Gagal memuat data: " + e.message);
+  }
+}
+
+function renderAll() {
+  renderResults();
+  render();
+}
+
+function getFilteredResults() {
+  const filter = ($("filterCode").value || "").trim().toUpperCase();
+  const mapped = results.map(r => {
+    if (Array.isArray(r)) {
+      return {
+        timestamp: r[0] || "",
+        name: String(r[1] || ""),
+        team: String(r[2] || ""),
+        code: String(r[3] || "").toUpperCase(),
+        score: Number(r[4]) || 0,
+        total: Number(r[5]) || 0
+      };
+    }
+    return {
+      timestamp: r.timestamp || "",
+      name: String(r.name || ""),
+      team: String(r.team || ""),
+      code: String(r.code || "").toUpperCase(),
+      score: Number(r.score) || 0,
+      total: Number(r.total) || 0
+    };
+  });
+
+  const filtered = filter
+    ? mapped.filter(item => item.code.includes(filter))
+    : mapped;
+
+  return filtered.slice().reverse();
+}
+
+function formatDateID(iso) {
+  if (!iso) return "-";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return String(iso);
+  return d.toLocaleString("id-ID", {
+    day: "2-digit", month: "short", year: "numeric",
+    hour: "2-digit", minute: "2-digit"
+  });
+}
+
+function renderResults() {
+  const box = $("resultsBox");
+  const rows = getFilteredResults();
+
+  $("statCount").textContent = String(rows.length);
+  if (!rows.length) {
+    $("statAvg").textContent = "0";
+    $("statMax").textContent = "0";
+    box.innerHTML = "<div style='padding:14px;color:#667085'>Belum ada peserta yang mengumpulkan nilai untuk filter ini.</div>";
+    return;
+  }
+
+  const scores = rows.map(r => r.score);
+  const avg = (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1);
+  const max = Math.max(...scores);
+  $("statAvg").textContent = String(avg);
+  $("statMax").textContent = String(max);
+
+  box.innerHTML = `
+    <table>
+      <thead>
+        <tr>
+          <th>No</th>
+          <th>Waktu</th>
+          <th>Nama Peserta</th>
+          <th>Regu / Kelas</th>
+          <th>Kode</th>
+          <th>Nilai</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rows.map((r, i) => `
+          <tr>
+            <td>${i + 1}</td>
+            <td>${esc(formatDateID(r.timestamp))}</td>
+            <td><b>${esc(r.name)}</b></td>
+            <td>${esc(r.team)}</td>
+            <td><span class="badge" style="margin:0">${esc(r.code || "-")}</span></td>
+            <td><span class="score-pill">${esc(String(r.score))} / ${esc(String(r.total))}</span></td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+  `;
+}
+
+async function exportResultsPDF() {
+  const rows = getFilteredResults();
+  if (!rows.length) {
+    say("Belum ada data nilai untuk diunduh ke PDF.");
+    return;
+  }
+
+  const filter = ($("filterCode").value || "SEMUA").trim().toUpperCase();
+  const nowText = new Date().toLocaleString("id-ID", {
+    day: "2-digit", month: "long", year: "numeric",
+    hour: "2-digit", minute: "2-digit"
+  });
+  $("pdfMeta").textContent = "Kode Paket: " + filter + " | Dicetak: " + nowText;
+
+  const header = $("pdfHeader");
+  const btn = $("pdfBtn");
+  header.style.display = "block";
+  btn.disabled = true;
+  btn.textContent = "Membuat PDF…";
+
+  try {
+    if (typeof html2pdf !== "undefined") {
+      const opt = {
+        margin: 10,
+        filename: "Rekap_Nilai_ScoutDelasta_" + filter + ".pdf",
+        image: { type: "jpeg", quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true },
+        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
+      };
+      await html2pdf().set(opt).from($("pdfArea")).save();
+      say("File PDF rekap nilai berhasil diunduh.");
+    } else {
+      window.print();
+    }
+  } catch (e) {
+    window.print();
+  } finally {
+    header.style.display = "none";
+    btn.disabled = false;
+    btn.textContent = "Unduh rekap (PDF)";
+  }
+}
+
+function exportResultsCSV() {
+  const rows = getFilteredResults();
+  if (!rows.length) {
+    say("Belum ada data nilai untuk diunduh.");
+    return;
+  }
+  const header = ["No", "Waktu", "Nama Peserta", "Regu/Kelas", "Kode Paket", "Nilai", "Total Maksimal"];
+  const lines = [header.join(",")].concat(
+    rows.map((r, i) => [
+      i + 1,
+      `"${formatDateID(r.timestamp).replace(/"/g, '""')}"`,
+      `"${r.name.replace(/"/g, '""')}"`,
+      `"${r.team.replace(/"/g, '""')}"`,
+      `"${r.code.replace(/"/g, '""')}"`,
+      r.score,
+      r.total
+    ].join(","))
+  );
+  const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  const filter = ($("filterCode").value || "SEMUA").trim().toUpperCase();
+  a.href = url;
+  a.download = "Rekap_Nilai_ScoutDelasta_" + filter + ".csv";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function renderDurations() {
+  const box = $("durList");
+  if (!durations.length) {
+    box.innerHTML = "<small>Belum ada durasi khusus tersimpan (bawaan: 15 menit per kode).</small>";
+    return;
+  }
+  box.innerHTML = durations.map(d => `
+    <div class="dur-chip">
+      <b>${esc(d.code)}</b>: ${esc(String(d.durationMinutes))} menit
+    </div>
+  `).join("");
+}
+
+async function saveDuration() {
+  const code = $("durCode").value.trim().toUpperCase();
+  const mins = Number($("durMinutes").value);
+  if (!code) {
+    say("Isi kode paket soal dulu untuk mengatur durasi.");
+    return;
+  }
+  if (!mins || mins < 1) {
+    say("Durasi minimal 1 menit.");
+    return;
+  }
+  try {
+    say("Menyimpan durasi kode " + code + "…");
+    const out = await request("setDuration", { code, durationMinutes: mins });
+    if (!out.ok) throw new Error(out.message || "Gagal menyimpan durasi");
+    await loadAll();
+    say("Durasi kode " + code + " diatur menjadi " + mins + " menit.");
+  } catch (e) {
+    say("Gagal menyimpan durasi: " + e.message);
+  }
+}
+
+function render() {
+  const list = $("list");
+  const filter = ($("filterCode").value || "").trim().toUpperCase();
+  const visible = filter
+    ? questions.filter(q => String(q.code || "").toUpperCase().includes(filter))
+    : questions;
+
+  if (!visible.length) {
+    list.innerHTML = "<p>Belum ada soal yang cocok. Tambahkan soal lewat formulir di atas.</p>";
+    return;
+  }
+
+  list.innerHTML = visible.map((q, i) => {
+    const code = q.code || "PRAMUKA";
+    const mins = getDurForCode(code);
+    return `
+      <div class="item">
+        <span class="badge">Kode: ${esc(code)}</span>
+        <span class="badge">Waktu: ${esc(String(mins))} menit</span>
+        <strong>${i + 1}. ${esc(q.question || q.pertanyaan || "")}</strong>
+        <small>A. ${esc(q.a || q.optionA || "")} · B. ${esc(q.b || q.optionB || "")} · C. ${esc(q.c || q.optionC || "")} · D. ${esc(q.d || q.optionD || "")}<br>Jawaban: ${esc(q.answer || q.correctAnswer || "")} | Nilai: ${esc(String(q.points || 10))}</small>
+        <div class="actions">
+          <button class="secondary" type="button" onclick="editQuestion('${escAttr(q.id)}')">Edit</button>
+          <button class="danger" type="button" onclick="deleteQuestion('${escAttr(q.id)}')">Hapus</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+}
+
+function escAttr(s) {
+  return esc(s).replace(/`/g, "&#96;");
+}
+
+function clearForm() {
+  ["qid", "question", "a", "b", "c", "d"].forEach(id => $(id).value = "");
+  $("answer").value = "A";
+  $("points").value = 10;
+  $("formTitle").textContent = "Tambah / edit soal";
+}
+
+function editQuestion(id) {
+  const q = questions.find(x => String(x.id) === String(id));
+  if (!q) return;
+  $("qid").value = q.id;
+  $("code").value = q.code || "";
+  $("question").value = q.question || q.pertanyaan || "";
+  $("a").value = q.a || q.optionA || "";
+  $("b").value = q.b || q.optionB || "";
+  $("c").value = q.c || q.optionC || "";
+  $("d").value = q.d || q.optionD || "";
+  $("answer").value = q.answer || q.correctAnswer || "A";
+  $("points").value = q.points || 10;
+  $("formTitle").textContent = "Edit soal";
+}
+
+async function saveQuestion() {
+  const code = $("code").value.trim().toUpperCase();
+  const question = $("question").value.trim();
+  const a = $("a").value.trim();
+  const b = $("b").value.trim();
+  const c = $("c").value.trim();
+  const d = $("d").value.trim();
+
+  if (!code || !question || !a || !b || !c || !d) {
+    say("Isi kode paket soal, pertanyaan, dan semua opsi A–D dulu.");
+    return;
+  }
+
+  try {
+    say("Menyimpan soal…");
+    const payload = {
+      id: $("qid").value || undefined,
+      code,
+      question,
+      a,
+      b,
+      c,
+      d,
+      answer: $("answer").value,
+      points: Number($("points").value) || 10
+    };
+    const out = await request("saveQuestion", payload);
+    if (!out.ok) throw new Error(out.message || "Gagal simpan");
+    clearForm();
+    await loadAll();
+    say("Soal untuk kode " + code + " berhasil disimpan.");
+  } catch (e) {
+    say("Gagal menyimpan: " + e.message);
+  }
+}
+
+async function deleteQuestion(id) {
+  if (!confirm("Hapus soal ini?")) return;
+  try {
+    const out = await request("deleteQuestion", { id });
+    if (!out.ok) throw new Error(out.message || "Gagal hapus");
+    await loadAll();
+    say("Soal berhasil dihapus.");
+  } catch (e) {
+    say("Gagal menghapus: " + e.message);
+  }
+}
+</script></body></html>
